@@ -8,9 +8,11 @@ See [pi.dev docs](https://pi.dev) for how extensions work.
 
 | Extension | Command / shortcut | What it does |
 |---|---|---|
-| `stats-footer.ts` | (no command; TUI footer widget) | Renders a footer: line 1 stats/timers, line 2 folder, git branch/diff, model, thinking level, and a conditional line 3 carrying statuses other extensions set via `ctx.ui.setStatus()` |
+| `stats-footer.ts` | (no command; TUI footer widget) | Renders a footer: line 1 usage/spend/timers, line 2 folder/git/model, and a conditional line 3 carrying statuses other extensions set via `ctx.ui.setStatus()` |
 
 It registers no slash commands, shortcuts, flags, tools, or providers. It hooks session/agent/turn/message events (`session_start`, `agent_start`, `agent_settled`, `turn_start/end`, `message_start/update/end`, `model_select`, `thinking_level_select`, `session_info_changed`, `session_shutdown`) to update the footer.
+
+Both data lines spread their groups across the terminal width — left, middle, right — instead of hugging the left edge, so a wide terminal uses its space. Narrow terminals fall back to a compact left-aligned line.
 
 ## Install
 
@@ -34,14 +36,18 @@ The footer appears automatically in the next TUI session.
 Just run `pi` in the TUI. Example footer:
 
 ```
- 38%/128k   63%  ↑5.2k ↓8.1k   $0.420 +$0.020000   42 t/s   4:32   1:18
- my-project ▸  main +3 -1   openai/gpt-4o 󰧑 medium
+ 38%/128k   63%  ↑5.2k ↓8.1k   42 t/s   08:23:30   $0.420 +$0.020000                        4:32   1:18
+ my-project                                       ▸  main  +3 -1                          openai/gpt-4o 󰧑 medium
  bg 1 running · Shift↓
 ```
 
 Icons are Nerd Font glyphs (Font Awesome / Material Design ranges), not emoji. Emoji are colour bitmaps whose rendering the terminal decides: some hosts (xterm.js/Chromium, iTerm2) paint them in full colour while others (Alacritty, kitty) draw flat monochrome silhouettes, so the same footer looked different per terminal. Nerd Font glyphs are single-cell line art everywhere. Requires a patched Nerd Font as the terminal font (for example `JetBrainsMono Nerd Font`); without one the icons show as boxes.
 
-Line 1: context used/limit, cache hit rate, input/output tokens, session cost + current-run delta, tokens/sec (live while streaming, last rate when idle), agent-run timer, current-turn timer. Line 2: folder (repo root, or cwd outside a repo), branch, working-tree diff vs HEAD, provider/model, thinking level. Narrow terminals shorten the model id from the left first; the folder/git group drops only if the model still can't fit.
+Line 1 is three groups: usage on the left (context used/limit, cache hit rate, input/output tokens, tokens/sec, and the completion clock), spend in the middle (session cost + current-run delta), and the timers on the right (agent-run timer, current-turn timer). Tokens/sec sits with the output tokens it is derived from and is always rendered, so it shows from a session's first frame rather than appearing only once a rate exists. Line 2 is three groups too: folder (repo root, or cwd outside a repo) on the left, git branch + working-tree diff vs HEAD in the middle, provider/model + thinking level on the right.
+
+The groups spread across the full width when the terminal is wide enough — the common case, and what stops the footer from piling everything against the left edge. When the line cannot hold the spread, the footer falls back to the compact left-aligned flow; on line 2 it then shortens the model id from the left and finally drops the git group.
+
+The completion clock appears when a run settles, keeps the local wall-clock time frozen until the next run starts, and is never shown for an aborted run. It is the same fact `pi-done-at` notifies with, but persistent instead of a transient notification — so both can be installed, or `pi-done-at` can be dropped for a quieter TUI.
 
 Line 3 is conditional: it appears only while an extension has status text registered through `ctx.ui.setStatus()` (for example `pi-background-tasks`'s `bg 1 running · Shift↓`, or `pi-subagents` progress), and it disappears as soon as the last status clears, so the footer returns to its two-line height. Segments keep their own styling and are truncated to the terminal width like the other lines. This matters because a custom footer replaces pi's built-in footer: a footer that never reads those statuses hides other extensions' progress entirely.
 
@@ -75,7 +81,7 @@ git clone https://github.com/kslamph/pi-status-footer.git
 cd pi-status-footer
 pi install ./                          # local copy loads in place
 pi -e ./stats-footer.ts                # single run from inside the repo
-npm test                               # runs test-layout, test-live-tps, test-cost
+npm test                               # runs test-live-tps, test-layout, test-cost, test-done-at
 ```
 
 No build step; pi loads the TypeScript file directly. Optional typecheck: install the peer deps as devDependencies, then `npx tsc --noEmit stats-footer.ts`.

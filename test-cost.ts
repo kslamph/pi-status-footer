@@ -237,13 +237,24 @@ assert.ok(
 	`delta never negative: ${line1()}`,
 );
 
-// Layout: cost stays on line 1, after the timers.
+// Layout: line 1 spreads into three groups — usage (incl. the rate) on the
+// left, cost in the middle, timers on the right.
 const finalLines = renderFn(200);
-assert.ok(finalLines[0]!.includes(ICONS.cost), `cost on line 1: ${finalLines[0]}`);
+const line = finalLines[0]!;
+assert.ok(line.includes(ICONS.cost), `cost on line 1: ${line}`);
 assert.ok(
-	finalLines[0]!.indexOf("\u2191") < finalLines[0]!.indexOf(ICONS.cost) &&
-		finalLines[0]!.indexOf(ICONS.cost) < finalLines[0]!.indexOf("t/s"),
-	`cost sits between the token counters and t/s: ${finalLines[0]}`,
+	line.indexOf("\u2191") < line.indexOf("t/s") &&
+		line.indexOf("t/s") < line.indexOf(ICONS.cost),
+	`rate follows the token counters, cost follows the rate: ${line}`,
+);
+assert.ok(
+	line.indexOf(ICONS.cost) < line.indexOf(ICONS.runTimer),
+	`cost sits before the timers: ${line}`,
+);
+assert.ok(
+	line.indexOf(ICONS.context) < line.indexOf(ICONS.cache) &&
+		line.indexOf(ICONS.cache) < line.indexOf("\u2191"),
+	`usage group keeps its order: ${line}`,
 );
 assert.ok(
 	!finalLines[1]!.includes(ICONS.cost),
@@ -314,4 +325,4 @@ console.log("✓ collectSessionStats: cache-warm usage entries counted (cost, to
 console.log("✓ render: session sum shown, no delta before the first run");
 console.log("✓ render: status segments append an optional third line, truncated to width");
 console.log("✓ render: delta covers the current run, survives turn boundaries");
-console.log("✓ render: placeholder at session start; cost sits between tokens and t/s");
+console.log("✓ render: placeholder at session start; cost centred between usage and timers");

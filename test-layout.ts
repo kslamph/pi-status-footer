@@ -1,5 +1,5 @@
 /**
- * Layout unit tests: line-2 fitting rules.
+ * Layout unit tests: the distributed line layout and line-2 fitting rules.
  *
  * Line 2 = folder/git group + model segment. The model id is shortened from
  * the left (with an ellipsis) before the whole git group is dropped; the
@@ -11,7 +11,9 @@
 import assert from "node:assert";
 import {
 	ICONS,
+	distributeGroups,
 	fitSecondLine,
+	formatDoneAt,
 	measureWidth,
 	shortenModelId,
 } from "./stats-footer.ts";
@@ -91,8 +93,73 @@ const noModel = fitSecondLine(
 assert.ok(noModel.includes(`${ICONS.model} no-model ${ICONS.thinking} off`), `no slash: ${noModel}`);
 assert.ok(!noModel.includes("//"), `no double slash: ${noModel}`);
 
+
+// --- formatDoneAt ---------------------------------------------------------
+
+// Local wall clock, 24-hour, second precision: the line-1 "done at" value.
+assert.strictEqual(
+	formatDoneAt(new Date(2025, 0, 2, 8, 3, 4)),
+	"08:03:04",
+	"24-hour, zero-padded",
+);
+assert.strictEqual(
+	formatDoneAt(new Date(2025, 0, 2, 8, 3, 4).getTime()),
+	"08:03:04",
+	"accepts epoch milliseconds, which is what the footer stores",
+);
+assert.strictEqual(formatDoneAt(new Date(2025, 11, 31, 23, 59, 59)), "23:59:59", "end of day");
+assert.match(formatDoneAt(), /^\d{2}:\d{2}:\d{2}$/, "defaults to now");
+
+// --- distributeGroups -----------------------------------------------------
+
+const groups = (left: string, center: string, right: string) => [
+	{ text: left, align: "left" as const },
+	{ text: center, align: "center" as const },
+	{ text: right, align: "right" as const },
+];
+
+const spread = distributeGroups(groups("usage", "cost", "timers"), 60, "  ");
+assert.ok(spread, "three groups fit at 60 columns");
+assert.ok(spread!.startsWith("usage"), `left group starts the line: ${spread}`);
+assert.ok(spread!.endsWith("timers"), `right group ends the line: ${spread}`);
+assert.strictEqual(measureWidth(spread!), 59, `spread uses width-1: ${measureWidth(spread!)}`);
+const centerAt = spread!.indexOf("cost") + 2;
+assert.ok(Math.abs(centerAt - 29.5) <= 1, `center group sits on the middle: ${spread}`);
+
+// Centering yields to the right-hand group instead of overlapping it.
+const lopsided = distributeGroups(groups("123456", "mid", "RIGHT-HAND-GROUP"), 40, "  ");
+assert.ok(lopsided, `lopsided line still fits: ${lopsided}`);
+assert.ok(
+	lopsided!.indexOf("mid") + 3 <= lopsided!.indexOf("RIGHT-HAND-GROUP") - 1,
+	`centered group never overlaps the right group: ${lopsided}`,
+);
+
+// Two groups (no git repo): folder left, model right, empty center dropped.
+const pair = distributeGroups(
+	[
+		{ text: "folder", align: "left" },
+		{ text: "", align: "center" },
+		{ text: "model", align: "right" },
+	],
+	40,
+	"  ",
+);
+assert.ok(pair, "empty groups are dropped, not padded");
+assert.ok(pair!.startsWith("folder") && pair!.endsWith("model"), `two groups: ${pair}`);
+assert.strictEqual(measureWidth(pair!), 39, `two groups use width-1: ${measureWidth(pair!)}`);
+
+// Too narrow for the gaps: the caller falls back to a compact left-aligned flow.
+assert.strictEqual(
+	distributeGroups(groups("usage", "cost", "timers"), 18, "  "),
+	null,
+	"below the minimum the groups cannot be spread",
+);
+assert.strictEqual(distributeGroups([], 40, "  "), "", "no groups → empty line");
+
 console.log("✓ shortenModelId: budget handling + trailing-char ellipsis");
 console.log("✓ fitSecondLine: full line when it fits");
 console.log("✓ fitSecondLine: id shortened from the left, provider/thinking kept");
 console.log("✓ fitSecondLine: git group dropped only when the model can't share");
 console.log("✓ fitSecondLine: below 50 columns renders in full");
+console.log("✓ formatDoneAt: local 24-hour clock, Date or epoch input");
+console.log("✓ distributeGroups: left/center/right spread, gaps, and narrow null");

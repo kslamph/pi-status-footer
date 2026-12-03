@@ -1,7 +1,7 @@
 {
 	"name": "pi-status-footer",
-	"version": "1.3.0",
-	"description": "Compact status footer for pi: model, thinking level, tokens, cost, TPS, cache hit rate, context usage, live git diff, working/turn timers, plus a conditional third line for other extensions' status segments.",
+	"version": "1.4.0",
+	"description": "Compact status footer for pi: model, thinking level, tokens, cost, TPS, cache hit rate, context usage, live git diff, working/turn timers, run completion time, plus a conditional third line for other extensions' status segments.",
 	"author": "kslamph",
 	"keywords": [
 		"pi-package",
@@ -35,7 +35,7 @@
 		"streaming"
 	],
 	"scripts": {
-		"test": "node --experimental-strip-types test-live-tps.ts && node --experimental-strip-types test-layout.ts && node --experimental-strip-types test-cost.ts"
+		"test": "node --experimental-strip-types test-live-tps.ts && node --experimental-strip-types test-layout.ts && node --experimental-strip-types test-cost.ts && node --experimental-strip-types test-done-at.ts"
 	},
 	"license": "MIT",
 	"repository": {
