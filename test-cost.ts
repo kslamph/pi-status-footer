@@ -10,6 +10,7 @@
  */
 import assert from "node:assert";
 import statsFooter, {
+	ICONS,
 	calculateCacheHitRate,
 	collectSessionStats,
 	formatCost,
@@ -168,7 +169,8 @@ entries = [messageEntry("assistant", 0.4)];
 let renderFn = startSession();
 
 const line1 = (): string => renderFn(200)[0]!;
-const sumOf = (): string | null => line1().match(/💰 (\S+)/)?.[1] ?? null;
+const sumOf = (): string | null =>
+	line1().match(new RegExp(`${ICONS.cost} (\\S+)`))?.[1] ?? null;
 const deltaOf = (): string | null => line1().match(/(\+\$[\d.]+)/)?.[1] ?? null;
 
 // The resumed sum shows, but no delta until a run actually spends.
@@ -220,7 +222,7 @@ emit("session_shutdown");
 entries = [];
 renderFn = startSession();
 assert.strictEqual(sumOf(), "$0.000", `placeholder before any usage: ${line1()}`);
-assert.ok(line1().includes("\u{1F4B0}"), `cost segment present from the start: ${line1()}`);
+assert.ok(line1().includes(ICONS.cost), `cost segment present from the start: ${line1()}`);
 
 // Back to a priced session for the layout assertions.
 entries = [messageEntry("assistant", 0.2)];
@@ -237,14 +239,14 @@ assert.ok(
 
 // Layout: cost stays on line 1, after the timers.
 const finalLines = renderFn(200);
-assert.ok(finalLines[0]!.includes("💰"), `cost on line 1: ${finalLines[0]}`);
+assert.ok(finalLines[0]!.includes(ICONS.cost), `cost on line 1: ${finalLines[0]}`);
 assert.ok(
-	finalLines[0]!.indexOf("\u2191") < finalLines[0]!.indexOf("\u{1F4B0}") &&
-		finalLines[0]!.indexOf("\u{1F4B0}") < finalLines[0]!.indexOf("t/s"),
+	finalLines[0]!.indexOf("\u2191") < finalLines[0]!.indexOf(ICONS.cost) &&
+		finalLines[0]!.indexOf(ICONS.cost) < finalLines[0]!.indexOf("t/s"),
 	`cost sits between the token counters and t/s: ${finalLines[0]}`,
 );
 assert.ok(
-	!finalLines[1]!.includes("💰"),
+	!finalLines[1]!.includes(ICONS.cost),
 	`cost is not on line 2: ${finalLines[1]}`,
 );
 

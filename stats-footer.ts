@@ -19,6 +19,29 @@ type UsageTotals = Pick<
 
 type RenderTui = { requestRender(force?: boolean): void };
 
+/**
+ * Footer icon set: Nerd Font Private-Use-Area glyphs, deliberately not emoji.
+ *
+ * Emoji are colour bitmaps, and how a host draws them is not something the
+ * footer can control: xterm.js/Chromium (Orca, VS Code) and iTerm2 render
+ * full colour, while Alacritty and kitty rasterise the same code points as
+ * flat monochrome silhouettes. The footer therefore looked different from
+ * terminal to terminal. These glyphs sit in the patched Nerd Font ranges, so
+ * they render as one flat, single-cell line-art icon wherever a Nerd Font is
+ * installed.
+ */
+export const ICONS = {
+	context: "\u{F1B2}", // fa-cube
+	cache: "\u{F1C0}", // fa-database
+	cost: "\u{F155}", // fa-usd
+	tps: "\u{F0E7}", // fa-flash (bolt)
+	runTimer: "\u{F252}", // fa-hourglass-half
+	turnTimer: "\u{F0E5}", // fa-comment-o
+	folder: "\u{F114}", // fa-folder-o
+	model: "\u{F2DB}", // fa-microchip
+	thinking: "\u{F09D1}", // md-brain
+} as const;
+
 const THINKING_THEME_COLOR = {
 	off: "thinkingOff",
 	minimal: "thinkingMinimal",
@@ -278,13 +301,13 @@ export function shortenModelId(
 export interface SecondLineParts {
 	/** Folder/branch/diff group; "" when there is no folder to show. */
 	gitGroup: string;
-	/** Prefix before the provider, e.g. "🤖 ". */
+	/** Prefix before the provider, e.g. the model icon plus a space. */
 	modelPrefix: string;
 	/** Provider name; may be "" when no model is selected. */
 	provider: string;
 	/** Model id, shortened from the left when space is tight. */
 	modelId: string;
-	/** Everything after the model id, e.g. " 💭 medium". */
+	/** Everything after the model id, e.g. the thinking icon + level. */
 	modelSuffix: string;
 	/** Between-segment separator. */
 	separator: string;
@@ -521,10 +544,10 @@ export default function statsFooter(pi: ExtensionAPI) {
 							] ?? "thinkingMedium";
 						let thinkingText: string;
 						try {
-							thinkingText = `💭 ${theme.fg(thinkingColor, thinkingLevel)}`;
+							thinkingText = `${ICONS.thinking} ${theme.fg(thinkingColor, thinkingLevel)}`;
 						} catch {
 							// thinkingMax is optional in themes; fall back to a vivid level.
-							thinkingText = `💭 ${theme.fg("thinkingHigh", thinkingLevel)}`;
+							thinkingText = `${ICONS.thinking} ${theme.fg("thinkingHigh", thinkingLevel)}`;
 						}
 						// TPS: live rate while the current assistant message streams,
 						// falling back to the last completed message's rate so the value
@@ -544,7 +567,7 @@ export default function statsFooter(pi: ExtensionAPI) {
 						// Always rendered, so a fresh session shows a $0.000 placeholder
 						// rather than the segment appearing out of nowhere later.
 						const costSegment =
-							`💰 ${theme.fg("accent", formatCost(usage.cost, spentTokens > 0))}${
+							`${ICONS.cost} ${theme.fg("accent", formatCost(usage.cost, spentTokens > 0))}${
 								costDelta === "" ? "" : theme.fg("dim", ` ${costDelta}`)
 							}`;
 					// Line 1 — stats only (context, cache, tokens, TPS, timers, cost). Every
@@ -552,19 +575,19 @@ export default function statsFooter(pi: ExtensionAPI) {
 						// and the TUI clips it rather than dropping stats.
 						const statsLine = joinSegments(
 							[
-								`📦 ${theme.fg(contextColor, contextText)}`,
+								`${ICONS.context} ${theme.fg(contextColor, contextText)}`,
 								theme.fg(
 									"dim",
-									`💾 ${cacheRate === null ? "-" : `${cacheRate.toFixed(0)}%`}`,
+									`${ICONS.cache} ${cacheRate === null ? "-" : `${cacheRate.toFixed(0)}%`}`,
 								),
 								theme.fg(
 									"dim",
 									`↑${formatTokens(usage.input)} ↓${formatTokens(usage.output)}`,
 								),
 								costSegment,
-								theme.fg("dim", `⚡${Math.round(tpsValue ?? 0)} t/s`),
-								`⏳ ${theme.fg("accent", formatDuration(elapsed))}`,
-								`💬 ${theme.fg("accent", formatDuration(turnElapsed))}`,
+								theme.fg("dim", `${ICONS.tps} ${Math.round(tpsValue ?? 0)} t/s`),
+								`${ICONS.runTimer} ${theme.fg("accent", formatDuration(elapsed))}`,
+								`${ICONS.turnTimer} ${theme.fg("accent", formatDuration(turnElapsed))}`,
 							],
 							separator,
 						);
@@ -576,7 +599,7 @@ export default function statsFooter(pi: ExtensionAPI) {
 						const gitSegments: string[] = [];
 						if (folderName !== null) {
 							const folderLabel = repoName ?? folderName;
-							const folderText = `📁 ${theme.fg("accent", folderLabel)}`;
+							const folderText = `${ICONS.folder} ${theme.fg("accent", folderLabel)}`;
 							if (repoName !== null) {
 								const branchText = branch
 									? ` ▸  ${branch}`
@@ -593,7 +616,7 @@ export default function statsFooter(pi: ExtensionAPI) {
 						const gitLine = fitSecondLine(
 							{
 								gitGroup,
-								modelPrefix: "🤖 ",
+								modelPrefix: `${ICONS.model} `,
 								provider: ctx.model?.provider ?? "",
 								modelId: ctx.model?.id ?? "no-model",
 								modelSuffix: ` ${thinkingText}`,

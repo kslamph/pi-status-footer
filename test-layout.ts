@@ -10,6 +10,7 @@
  */
 import assert from "node:assert";
 import {
+	ICONS,
 	fitSecondLine,
 	measureWidth,
 	shortenModelId,
@@ -38,18 +39,18 @@ assert.ok(
 
 // --- fitSecondLine --------------------------------------------------------
 
-const gitGroup = "📁 my-very-long-project-name ▸  main +123 -45";
+const gitGroup = `${ICONS.folder} my-very-long-project-name ▸  main +123 -45`;
 const base = {
 	gitGroup,
-	modelPrefix: "🤖 ",
+	modelPrefix: `${ICONS.model} `,
 	provider: "openai",
 	modelId: "ry-very-long-modelid-4o",
-	modelSuffix: " 💭 medium",
+	modelSuffix: ` ${ICONS.thinking} medium`,
 	separator: "  ",
 };
-const fullModel = "🤖 openai/ry-very-long-modelid-4o 💭 medium";
+const fullModel = `${ICONS.model} openai/ry-very-long-modelid-4o ${ICONS.thinking} medium`;
 const full = `${gitGroup}  ${fullModel}`;
-const minModel = "🤖 openai/ 💭 medium";
+const minModel = `${ICONS.model} openai/ ${ICONS.thinking} medium`;
 const Wfull = measureWidth(full);
 const Wmin = measureWidth(`${gitGroup}  ${minModel}`);
 
@@ -60,23 +61,23 @@ assert.strictEqual(wide, full, `wide width keeps the full line: ${wide}`);
 // One column short: git stays, the id loses leading chars behind an ellipsis,
 // while provider and thinking level remain intact.
 const short = fitSecondLine(base, Wfull);
-assert.ok(short.includes("📁"), `git kept while the id can shrink: ${short}`);
+assert.ok(short.includes(ICONS.folder), `git kept while the id can shrink: ${short}`);
 assert.ok(short.includes("openai/"), `provider fully kept: ${short}`);
 assert.ok(short.includes("…"), `ellipsis marks the cut: ${short}`);
-assert.ok(short.includes("💭 medium"), `thinking fully kept: ${short}`);
+assert.ok(short.includes(`${ICONS.thinking} medium`), `thinking fully kept: ${short}`);
 assert.ok(
 	!short.includes("ry-very-long-modelid-4o"),
 	`full model id removed: ${short}`,
 );
-assert.ok(short.endsWith("4o 💭 medium"), `id tail preserved: ${short}`);
+assert.ok(short.endsWith(`4o ${ICONS.thinking} medium`), `id tail preserved: ${short}`);
 assert.ok(measureWidth(short) <= Wfull - 1, `fits the budget: ${short}`);
 
 // Too narrow for git + even a bare `provider/`: the whole folder group is
 // dropped, but provider and thinking level still show.
 const narrow = fitSecondLine(base, 50);
-assert.ok(!narrow.includes("📁"), `git group dropped: ${narrow}`);
+assert.ok(!narrow.includes(ICONS.folder), `git group dropped: ${narrow}`);
 assert.ok(narrow.includes("openai/"), `provider still shown: ${narrow}`);
-assert.ok(narrow.includes("💭 medium"), `thinking still shown: ${narrow}`);
+assert.ok(narrow.includes(`${ICONS.thinking} medium`), `thinking still shown: ${narrow}`);
 
 // Below MIN_FIT_WIDTH: render everything and let the TUI clip.
 const tiny = fitSecondLine(base, 40);
@@ -84,10 +85,10 @@ assert.strictEqual(tiny, full, `below MIN_FIT_WIDTH renders in full: ${tiny}`);
 
 // No model selected: no dangling provider slash.
 const noModel = fitSecondLine(
-	{ ...base, provider: "", modelId: "no-model", modelSuffix: " 💭 off" },
+	{ ...base, provider: "", modelId: "no-model", modelSuffix: ` ${ICONS.thinking} off` },
 	80,
 );
-assert.ok(noModel.includes("🤖 no-model 💭 off"), `no slash: ${noModel}`);
+assert.ok(noModel.includes(`${ICONS.model} no-model ${ICONS.thinking} off`), `no slash: ${noModel}`);
 assert.ok(!noModel.includes("//"), `no double slash: ${noModel}`);
 
 console.log("✓ shortenModelId: budget handling + trailing-char ellipsis");

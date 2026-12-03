@@ -34,10 +34,12 @@ The footer appears automatically in the next TUI session.
 Just run `pi` in the TUI. Example footer:
 
 ```
-📦 38%/128k  💾 63%  ↑5.2k ↓8.1k  💰 $0.420 +$0.020000  ⚡42 t/s  ⏳ 4:32  💬 1:18
-📁 my-project ▸  main +3 -1  🤖 openai/gpt-4o 💭 medium
+ 38%/128k   63%  ↑5.2k ↓8.1k   $0.420 +$0.020000   42 t/s   4:32   1:18
+ my-project ▸  main +3 -1   openai/gpt-4o 󰧑 medium
  bg 1 running · Shift↓
 ```
+
+Icons are Nerd Font glyphs (Font Awesome / Material Design ranges), not emoji. Emoji are colour bitmaps whose rendering the terminal decides: some hosts (xterm.js/Chromium, iTerm2) paint them in full colour while others (Alacritty, kitty) draw flat monochrome silhouettes, so the same footer looked different per terminal. Nerd Font glyphs are single-cell line art everywhere. Requires a patched Nerd Font as the terminal font (for example `JetBrainsMono Nerd Font`); without one the icons show as boxes.
 
 Line 1: context used/limit, cache hit rate, input/output tokens, session cost + current-run delta, tokens/sec (live while streaming, last rate when idle), agent-run timer, current-turn timer. Line 2: folder (repo root, or cwd outside a repo), branch, working-tree diff vs HEAD, provider/model, thinking level. Narrow terminals shorten the model id from the left first; the folder/git group drops only if the model still can't fit.
 

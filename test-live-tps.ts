@@ -6,7 +6,7 @@
  * Run: node --experimental-strip-types test-live-tps.ts
  */
 import assert from "node:assert";
-import statsFooter from "./stats-footer.ts";
+import statsFooter, { ICONS } from "./stats-footer.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -77,7 +77,7 @@ for (let i = 0; i < 40; i++) {
 }
 await sleep(450); // exceed computeTps' 0.25s floor
 const midStream = renderFn!(120).join("\n");
-const tpsMatch = midStream.match(/⚡(\d+) t\/s/);
+const tpsMatch = midStream.match(new RegExp(`${ICONS.tps} (\\d+) t/s`));
 assert.ok(tpsMatch, `live t/s segment present during streaming: ${midStream}`);
 const liveTps = Number(tpsMatch![1]);
 assert.ok(liveTps > 0, `live t/s > 0 while streaming (got ${liveTps}): ${midStream}`);
@@ -91,7 +91,7 @@ emit("message_end", {
 	message: { role: "assistant", usage: { output: 100, input: 10, cacheRead: 0, cacheWrite: 0, cost: { total: 0.001 } } },
 });
 const afterEnd = renderFn!(120).join("\n");
-const endMatch = afterEnd.match(/⚡(\d+) t\/s/);
+const endMatch = afterEnd.match(new RegExp(`${ICONS.tps} (\\d+) t/s`));
 assert.ok(endMatch, `t/s retained after message_end: ${afterEnd}`);
 assert.ok(
 	Number(endMatch![1]) > 0 && Number(endMatch![1]) < 400,
@@ -116,26 +116,26 @@ for (let i = 0; i < 40; i++) {
 }
 await sleep(450);
 const second = renderFn!(120).join("\n");
-const secondMatch = second.match(/⚡(\d+) t\/s/);
+const secondMatch = second.match(new RegExp(`${ICONS.tps} (\\d+) t/s`));
 assert.ok(secondMatch && Number(secondMatch[1]) > 0, `second message live t/s: ${second}`);
 
 // --- Layout: line 1 = stats + timers, line 2 = folder/git + model/thinking ---
 const layoutLines = renderFn!(120);
 assert.ok(
-	layoutLines[0]!.includes("📦") &&
-		layoutLines[0]!.includes("💾") &&
-		layoutLines[0]!.includes("⏳") &&
-		layoutLines[0]!.includes("💬"),
+	layoutLines[0]!.includes(ICONS.context) &&
+		layoutLines[0]!.includes(ICONS.cache) &&
+		layoutLines[0]!.includes(ICONS.runTimer) &&
+		layoutLines[0]!.includes(ICONS.turnTimer),
 	`line 1 holds stats + timers: ${layoutLines[0]}`,
 );
 assert.ok(
-	layoutLines[1]!.includes("📁") &&
-		layoutLines[1]!.includes("🤖") &&
-		layoutLines[1]!.includes("💭"),
+	layoutLines[1]!.includes(ICONS.folder) &&
+		layoutLines[1]!.includes(ICONS.model) &&
+		layoutLines[1]!.includes(ICONS.thinking),
 	`line 2 holds folder/git + model/thinking: ${layoutLines[1]}`,
 );
 assert.ok(
-	!layoutLines[0]!.includes("🤖"),
+	!layoutLines[0]!.includes(ICONS.model),
 	`model is not on line 1: ${layoutLines[0]}`,
 );
 
