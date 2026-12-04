@@ -36,8 +36,8 @@ The footer appears automatically in the next TUI session.
 Just run `pi` in the TUI. Example footer:
 
 ```
- 38%/128k   63%  ↑5.2k ↓8.1k   42 t/s                    08:23:30                                                 4:32   1:18
- my-project                                       ▸  main  +3 -1                          openai/gpt-4o 󰧑 medium
+ 38%/128k   63%  ↑5.2k ↓8.1k   42 t/s                          08:23:30                                                   4:32   1:18
+ my-project                                                  ▸  main  +3 -1                                       openai/gpt-4o 󰧑 medium
  bg 1 running · Shift↓
 ```
 

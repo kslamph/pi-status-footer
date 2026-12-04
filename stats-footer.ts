@@ -260,6 +260,18 @@ export interface LineGroup {
  * right edge. Without this a wide footer collapses into one left-hugging run
  * of text and the right half of the terminal reads as empty space.
  *
+ * Placement uses `visibleWidth` — the columns the terminal actually paints —
+ * and NOT `measureWidth`, the conservative CJK-safe metric. Padding computed
+ * in conservative columns is wrong by construction: every ambiguous-width
+ * glyph (each Nerd Font icon, every arrow) was over-paid two columns, so a
+ * line ended short of the right edge by its own icon count. Line 1 carries
+ * seven such glyphs and line 2 two, which put the timers five columns left of
+ * the model id — visibly ragged, and the reason this function changed.
+ *
+ * The conservative metric still guards the compact fallbacks
+ * (`fitSecondLine`, and `truncateSafe` for extension statuses), where fitting
+ * matters more than edge-to-edge alignment.
+ *
  * Groups keep at least one separator of clearance, so a centered group that
  * would collide is pushed instead of overlapping. Returns null when the
  * groups plus their separators cannot fit at this width — callers then fall
@@ -271,10 +283,10 @@ export function distributeGroups(
 	separator: string,
 ): string | null {
 	const budget = width - SAFETY_MARGIN;
-	const gap = Math.max(1, measureWidth(separator));
+	const gap = Math.max(1, visibleWidth(separator));
 	const items = groups
 		.filter((group) => group.text !== "")
-		.map((group) => ({ ...group, w: measureWidth(group.text) }));
+		.map((group) => ({ ...group, w: visibleWidth(group.text) }));
 	if (items.length === 0) return "";
 	const minWidth =
 		items.reduce((sum, item) => sum + item.w, 0) + gap * (items.length - 1);
@@ -683,9 +695,14 @@ export default function statsFooter(pi: ExtensionAPI) {
 							separator,
 						);
 
+						// Lines 1 and 2 are already laid out in real terminal columns (or
+						// fitted by the compact fallbacks, which are conservative and so
+						// still fit), therefore only a real-width clip is applied here.
+						// truncateSafe() would shrink them again by their ambiguous-glyph
+						// count and undo the right-edge alignment just established.
 						return [
-							truncateSafe(statsLine, width, ""),
-							truncateSafe(gitLine, width, ""),
+							truncateToWidth(statsLine, width, ""),
+							truncateToWidth(gitLine, width, ""),
 							...(extensionStatusLine
 								? [truncateSafe(extensionStatusLine, width, "")]
 								: []),

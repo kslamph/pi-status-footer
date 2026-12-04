@@ -9,6 +9,7 @@
  * Run: node --experimental-strip-types test-done-at.ts
  */
 import assert from "node:assert";
+import { visibleWidth } from "@earendil-works/pi-tui";
 import statsFooter, { ICONS, measureWidth } from "./stats-footer.ts";
 
 type Handler = (event: any, ctx?: any) => void;
@@ -100,25 +101,42 @@ assert.ok(
 assert.ok(!renderFn!(200)[1]!.includes(ICONS.clock), `clock stays on line 1: ${renderFn!(200)[1]}`);
 
 // Centred: on a wide terminal the segment sits on the middle of the line, not
-// right after the usage counters (which is where it used to drift). Widths are
-// measured in columns, not string indices: the icons and arrows before it are
-// ambiguous-width, so indices run short of the column they occupy.
+// right after the usage counters (which is where it used to drift). Both the
+// extent and the position are measured in real terminal columns: the layout
+// pads with `visibleWidth`, and the icons/arrows before the clock are single
+// cells on screen even though the conservative maths counts them as two.
 const clockStart = ordered.indexOf(ICONS.clock);
-const leftWidth = measureWidth(ordered.slice(0, clockStart));
-const clockWidth = measureWidth(`${ICONS.clock} 00:00:00`);
+const leftWidth = visibleWidth(ordered.slice(0, clockStart));
+const clockWidth = visibleWidth(`${ICONS.clock} 00:00:00`);
 const clockCentre = leftWidth + clockWidth / 2;
 assert.ok(
 	Math.abs(clockCentre - 199 / 2) <= 1.5,
 	`clock is centred (${String(clockCentre)}): ${ordered}`,
 );
 
+// Both data lines end on the same terminal column. This is the regression that
+// made the timers sit left of the model id: padding was computed with the
+// conservative (ambiguous-double-width) metric, so every line fell short of the
+// right edge by the number of icons and arrows it happened to contain.
+const [first, second] = renderFn!(200);
+assert.strictEqual(
+	visibleWidth(first!),
+	visibleWidth(second!),
+	`line 1 and line 2 end on the same column: ${String(visibleWidth(first!))} vs ${String(visibleWidth(second!))}`,
+);
+
 // The wide layout keeps the segment inside the terminal, and the narrow
-// fallback clips rather than wrapping or throwing.
+// fallback clips rather than wrapping or throwing. "Inside" is real columns:
+// the conservative metric deliberately over-counts the ambiguous glyphs, so it
+// may exceed the width while the terminal-visible line still fits.
 for (const width of [200, 160, 120, 100, 80, 60, 40]) {
 	const lines = renderFn!(width);
 	assert.ok(lines.length >= 2, `footer renders two lines at ${width}`);
 	for (const line of lines) {
-		assert.ok(measureWidth(line) <= width, `line fits ${width}: ${measureWidth(line)}`);
+		assert.ok(
+			visibleWidth(line) <= width,
+			`line fits ${width} visible columns: ${String(visibleWidth(line))}`,
+		);
 	}
 }
 
@@ -130,4 +148,5 @@ assert.strictEqual(doneAt(), null, `a new session starts clean: ${line1()}`);
 console.log("✓ done-at: absent before the first run, present once a run settles");
 console.log("✓ done-at: frozen until the next agent_start, cleared by an aborted run");
 console.log("✓ done-at: centred on line 1, left of the timers");
+console.log("✓ lines 1 and 2 end on the same terminal column");
 console.log("✓ done-at: wide layout keeps it inside the width, narrow clips safely");

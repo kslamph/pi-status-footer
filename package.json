@@ -1,6 +1,6 @@
 {
 	"name": "pi-status-footer",
-	"version": "1.5.0",
+	"version": "1.5.1",
 	"description": "Compact status footer for pi: model, thinking level, tokens, TPS, cache hit rate, context usage, live git diff, working/turn timers, run completion time, plus a conditional third line for other extensions' status segments.",
 	"author": "kslamph",
 	"keywords": [
