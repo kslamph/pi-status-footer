@@ -85,8 +85,8 @@ emit("agent_start");
 emit("agent_settled", { aborted: false });
 assert.ok(doneAt() !== null, `a successful run restores the segment: ${line1()}`);
 
-// It belongs to the usage group: right after the rate, left of the spend
-// figure and of the timers, and never on line 2.
+// It belongs to the centre slot: after the usage counters on the left, before
+// the timers on the right, and never on line 2.
 const ordered = line1();
 assert.ok(ordered.includes("t/s"), `rate segment present: ${ordered}`);
 assert.ok(
@@ -94,14 +94,23 @@ assert.ok(
 	`completion follows the rate: ${ordered}`,
 );
 assert.ok(
-	ordered.indexOf(ICONS.clock) < ordered.indexOf(ICONS.cost),
-	`completion stays left of the spend figure: ${ordered}`,
-);
-assert.ok(
 	ordered.indexOf(ICONS.clock) < ordered.indexOf(ICONS.runTimer),
 	`completion stays left of the timers: ${ordered}`,
 );
 assert.ok(!renderFn!(200)[1]!.includes(ICONS.clock), `clock stays on line 1: ${renderFn!(200)[1]}`);
+
+// Centred: on a wide terminal the segment sits on the middle of the line, not
+// right after the usage counters (which is where it used to drift). Widths are
+// measured in columns, not string indices: the icons and arrows before it are
+// ambiguous-width, so indices run short of the column they occupy.
+const clockStart = ordered.indexOf(ICONS.clock);
+const leftWidth = measureWidth(ordered.slice(0, clockStart));
+const clockWidth = measureWidth(`${ICONS.clock} 00:00:00`);
+const clockCentre = leftWidth + clockWidth / 2;
+assert.ok(
+	Math.abs(clockCentre - 199 / 2) <= 1.5,
+	`clock is centred (${String(clockCentre)}): ${ordered}`,
+);
 
 // The wide layout keeps the segment inside the terminal, and the narrow
 // fallback clips rather than wrapping or throwing.
@@ -120,5 +129,5 @@ assert.strictEqual(doneAt(), null, `a new session starts clean: ${line1()}`);
 
 console.log("✓ done-at: absent before the first run, present once a run settles");
 console.log("✓ done-at: frozen until the next agent_start, cleared by an aborted run");
-console.log("✓ done-at: follows the rate in the usage group, left of spend and timers");
+console.log("✓ done-at: centred on line 1, left of the timers");
 console.log("✓ done-at: wide layout keeps it inside the width, narrow clips safely");

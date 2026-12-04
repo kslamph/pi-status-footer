@@ -33,7 +33,6 @@ type RenderTui = { requestRender(force?: boolean): void };
 export const ICONS = {
 	context: "\u{F1B2}", // fa-cube
 	cache: "\u{F1C0}", // fa-database
-	cost: "\u{F155}", // fa-usd
 	tps: "\u{F0E7}", // fa-flash (bolt)
 	runTimer: "\u{F252}", // fa-hourglass-half
 	turnTimer: "\u{F0E5}", // fa-comment-o
@@ -83,43 +82,6 @@ export function formatDoneAt(when: Date | number = Date.now()): string {
 	const date = typeof when === "number" ? new Date(when) : when;
 	const pad = (n: number): string => String(n).padStart(2, "0");
 	return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
-
-/** Decimals for the session sum and for the per-run delta. */
-const COST_DECIMALS = 3;
-const COST_DELTA_DECIMALS = 6;
-
-/**
- * Session cost in USD, fixed to 3 decimals. Fixed decimals rather than
- * precision that follows the magnitude: the segment width then never changes
- * as the total grows, and the value is never abbreviated away.
- *
- * Fixed decimals also mean no exponential fallback is ever needed. Dividing a
- * rate by 1e6 twice is a real failure mode on this box (it happened), and
- * `$0.000000` is a loud, obviously-broken number, whereas `$3.6e-9` could be
- * read as a plausible price.
- *
- * A zero cost with tokens on the clock means the model carries no catalog
- * pricing (aggregator/custom providers declare no rates, so pi records 0) —
- * that is missing data, not a free session, so it reads `n/a`. Before any
- * usage at all there is nothing to report, but the segment still renders as a
- * `$0.000` placeholder rather than vanishing.
- */
-export function formatCost(usd: number, hasTokens = true): string {
-	if (!Number.isFinite(usd) || usd < 0) return "n/a";
-	if (usd === 0) return hasTokens ? "n/a" : `$${(0).toFixed(COST_DECIMALS)}`;
-	return `$${usd.toFixed(COST_DECIMALS)}`;
-}
-
-/**
- * Cost added by the current (or last) agent run as a `+$x.xxxxxx` suffix, at
- * 6 decimals — one wokey run costs cents, so 3 would quantise the delta to
- * zero. Empty while the run has not spent anything, so the caller can append
- * it blindly.
- */
-export function formatCostDelta(usd: number): string {
-	if (!Number.isFinite(usd) || usd <= 0) return "";
-	return `+$${usd.toFixed(COST_DELTA_DECIMALS)}`;
 }
 
 /**
@@ -172,8 +134,8 @@ export function collectSessionStats(entries: readonly SessionEntry[]): {
 		// (`kind: "cache_warm"`) — is recorded *only* as a usage entry: no
 		// assistant message, no tool result. Pi counts these in session
 		// totals (docs/session-format.md), so skipping them would under-report
-		// cost, tokens and the cache-hit rate against `/session`. Unknown
-		// kinds are counted like any other usage, per the same doc.
+		// tokens and the cache-hit rate against `/session`. Unknown kinds are
+		// counted like any other usage, per the same doc.
 		if (entry.type === "usage") {
 			addUsage(usage, entry.usage);
 		}
@@ -490,32 +452,6 @@ export default function statsFooter(pi: ExtensionAPI) {
 	let gitDeleted = 0;
 	let gitFetching = false;
 	let lastGitFetch = 0;
-	// Session-manager handle, kept so agent_start can read the cumulative cost
-	// synchronously (renders are throttled, so a cached total can still be
-	// missing the previous run's final message when a new run begins).
-	let sessionManager: { getEntries(): SessionEntry[] } | null = null;
-	// Cumulative session cost at the start of the current agent run; the delta
-	// is the current cumulative minus this baseline — so the sum and the delta
-	// cover the session and the run, the same windows as the token totals and
-	// the run timer.
-	//
-	// Sampled at agent_start, NOT turn_start: in pi a "turn" is one assistant
-	// message inside the agentic tool loop (agent-session.js resets _turnIndex
-	// on agent_start and increments it on every turn_end), so a per-turn
-	// baseline was rewritten after every message. The delta appeared at
-	// message_end and was gone again by the next turn_start — never on screen
-	// for the whole time the next message was streaming.
-	let costAtRunStart = 0;
-
-	/** Cumulative session cost right now, read straight from the session. */
-	const readSessionCost = (): number => {
-		if (sessionManager === null) return 0;
-		try {
-			return collectSessionStats(sessionManager.getEntries()).usage.cost;
-		} catch {
-			return 0;
-		}
-	};
 
 	const rerender = () => tuiRef?.requestRender();
 	const stopTimer = () => {
@@ -560,10 +496,6 @@ export default function statsFooter(pi: ExtensionAPI) {
 		lastTps = null;
 		deltaChars = 0;
 		sessionCwd = ctx.cwd;
-		sessionManager = ctx.sessionManager;
-		// Baseline the delta at whatever the (possibly resumed) session already
-		// spent, so a delta only ever appears once a run actually spends.
-		costAtRunStart = readSessionCost();
 		folderName = basename(ctx.cwd);
 		const repoRoot = findRepoRoot(ctx.cwd);
 		repoName = repoRoot === null ? null : basename(repoRoot);
@@ -633,27 +565,12 @@ export default function statsFooter(pi: ExtensionAPI) {
 								? computeTps(liveOutput, genStart, Date.now())
 								: null;
 						const tpsValue = liveTps ?? lastTps;
-						// Cost: session sum plus the current agent run's delta. It sits
-						// in the middle of line 1, between the usage counters on the
-						// left and the timers on the right, so a wide terminal spreads
-						// the run's three kinds of information instead of stacking all
-						// of it against the left edge.
-						const spentTokens =
-							usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
-						const runCost = Math.max(0, usage.cost - costAtRunStart);
-						const costDelta = formatCostDelta(runCost);
-						// Always rendered, so a fresh session shows a $0.000 placeholder
-						// rather than the segment appearing out of nowhere later.
-						const costSegment =
-							`${ICONS.cost} ${theme.fg("accent", formatCost(usage.cost, spentTokens > 0))}${
-								costDelta === "" ? "" : theme.fg("dim", ` ${costDelta}`)
-							}`;
-						// Line 1 — three groups spread across the full width: usage on
-						// the left (context, cache, tokens, live rate, completion clock),
-						// spend in the middle, timers on the right. Wide terminals therefore
-						// use their space instead of hugging the left edge; narrow ones fall
-						// back to one compact left-aligned run, which the TUI clips rather
-						// than reordering.
+						// Line 1 — three groups spread across the full width: the usage
+						// counters on the left (context, cache, tokens, live rate), the
+						// completion clock in the middle, the timers on the right. Wide
+						// terminals therefore use their space instead of hugging the left
+						// edge; narrow ones fall back to one compact left-aligned run,
+						// which the TUI clips rather than reordering.
 						const leftSegments = [
 							`${ICONS.context} ${theme.fg(contextColor, contextText)}`,
 							theme.fg(
@@ -665,17 +582,18 @@ export default function statsFooter(pi: ExtensionAPI) {
 								`↑${formatTokens(usage.input)} ↓${formatTokens(usage.output)}`,
 							),
 							// The rate belongs beside the output tokens it is derived
-							// from, not next to the spend figure.
+							// from, so the usage counters read as one block.
 							theme.fg("dim", `${ICONS.tps} ${Math.round(tpsValue ?? 0)} t/s`),
-							// Wall-clock time of the last settled run, right after the rate:
-							// shown from agent_settled until the next run starts, and never
-							// for an aborted run — the same rule pi-done-at's notification
-							// uses. It keeps its slot as the last usage-side fact instead of
-							// floating off at the right edge.
+						];
+						// Wall-clock time of the last settled run, centred on line 1: shown
+						// from agent_settled until the next run starts, and never for an
+						// aborted run — the same rule pi-done-at's notification uses. The
+						// centre slot keeps it clear of both the usage counters and the
+						// timers, and an in-flight run simply leaves the slot empty.
+						const doneAtSegment =
 							settledAt === null
 								? ""
-								: `${ICONS.clock} ${theme.fg("dim", formatDoneAt(settledAt))}`,
-						];
+								: `${ICONS.clock} ${theme.fg("dim", formatDoneAt(settledAt))}`;
 						const rightSegments = [
 							`${ICONS.runTimer} ${theme.fg("accent", formatDuration(elapsed))}`,
 							`${ICONS.turnTimer} ${theme.fg("accent", formatDuration(turnElapsed))}`,
@@ -684,14 +602,14 @@ export default function statsFooter(pi: ExtensionAPI) {
 							distributeGroups(
 								[
 									{ text: joinSegments(leftSegments, separator), align: "left" },
-									{ text: costSegment, align: "center" },
+									{ text: doneAtSegment, align: "center" },
 									{ text: joinSegments(rightSegments, separator), align: "right" },
 								],
 								width,
 								separator,
 							) ??
 							joinSegments(
-								[...leftSegments, costSegment, ...rightSegments],
+								[...leftSegments, doneAtSegment, ...rightSegments],
 								separator,
 							);
 						// Line 2 — folder on the left, git (branch + diff) in the middle,
@@ -788,11 +706,6 @@ export default function statsFooter(pi: ExtensionAPI) {
 		// The previous run's completion clock is stale as soon as a new run
 		// starts; the segment reappears at the next agent_settled.
 		settledAt = null;
-		// Baseline for the cost delta, read from the session rather than reused
-		// from the last render: agent_settled requests a render, but that render
-		// may not have run yet when the next run starts, which would fold the
-		// previous run's cost into this one. Once per run, not once per turn.
-		costAtRunStart = readSessionCost();
 		stopTimer();
 		timer = setInterval(() => {
 			if (sessionCwd !== null) fetchGitDiff(sessionCwd);
@@ -835,8 +748,6 @@ export default function statsFooter(pi: ExtensionAPI) {
 		lastTps = null;
 		deltaChars = 0;
 		sessionCwd = null;
-		sessionManager = null;
-		costAtRunStart = 0;
 		folderName = null;
 		repoName = null;
 		gitAdded = 0;
