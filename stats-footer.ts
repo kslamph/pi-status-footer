@@ -455,9 +455,7 @@ export default function statsFooter(pi: ExtensionAPI) {
 	// Git status: repo folder name + working-tree diff stats (+N -M), fetched
 	// asynchronously (render is synchronous, so results are cached).
 	let sessionCwd: string | null = null;
-	// Working-folder label: git repo root's basename when cwd is inside a repo,
-	// otherwise the basename of cwd itself — so the folder always shows even
-	// when there is no git repo.
+	// Working-folder label: the basename of cwd, independent of the repo.
 	let folderName: string | null = null;
 	let repoName: string | null = null;
 	let gitAdded = 0;
@@ -624,19 +622,20 @@ export default function statsFooter(pi: ExtensionAPI) {
 								[...leftSegments, doneAtSegment, ...rightSegments],
 								separator,
 							);
-						// Line 2 — folder on the left, git (branch + diff) in the middle,
-						// model/thinking on the right. The folder always shows (repo root
-						// basename, or plain cwd basename outside a repo). When the spread
-						// layout does not fit, fitSecondLine shortens the model id from
-						// the left and, as a last resort, drops the whole git group.
+						// Line 2 — folder on the left, git (repo + branch + diff) in the middle,
+						// model/thinking on the right. The folder always shows the cwd basename.
 						const branch = footerData.getGitBranch();
 						const isRepo = repoName !== null;
 						const folderText =
 							folderName === null
 								? ""
-								: `${ICONS.folder} ${theme.fg("accent", repoName ?? folderName)}`;
-						const branchText =
-							isRepo && branch ? `▸ ${ICONS.branch} ${branch}` : "";
+								: `${ICONS.folder} ${theme.fg("accent", folderName)}`;
+						const gitLabel =
+							repoName === null ? "" : joinSegments([
+								repoName !== folderName ? theme.fg("dim", repoName) : "",
+								branch ? `${ICONS.branch} ${branch}` : "",
+							], " ");
+						const branchText = gitLabel ? `▸ ${gitLabel}` : "";
 						const diffText = `${theme.fg("toolDiffAdded", `+${gitAdded}`)} ${theme.fg("toolDiffRemoved", `-${gitDeleted}`)}`;
 						const provider = ctx.model?.provider ?? "";
 						const modelId = ctx.model?.id ?? "no-model";
