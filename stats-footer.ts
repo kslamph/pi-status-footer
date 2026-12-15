@@ -41,6 +41,7 @@ export const ICONS = {
 	thinking: "\u{F09D1}", // md-brain
 	clock: "\u{F017}", // fa-clock-o (run completion time)
 	branch: "\u{E725}", // nf-cod-git_branch
+	terminalId: "\u{F120}", // fa-terminal (herdr-core terminal id)
 } as const;
 
 const THINKING_THEME_COLOR = {
@@ -631,10 +632,20 @@ export default function statsFooter(pi: ExtensionAPI) {
 						// the left and, as a last resort, drops the whole git group.
 						const branch = footerData.getGitBranch();
 						const isRepo = repoName !== null;
-						const folderText =
+						// The herdr-core terminal id sits beside the folder ("where am I");
+						// outside an hc terminal the env var is unset and nothing shows.
+						const hcId = process.env.HC_TERMINAL_ID?.trim();
+						const terminalIdText = hcId
+							? `${ICONS.terminalId} ${theme.fg("dim", hcId)}`
+							: "";
+						const folderOnly =
 							folderName === null
 								? ""
 								: `${ICONS.folder} ${theme.fg("accent", repoName ?? folderName)}`;
+						const folderText = joinSegments(
+							[folderOnly, terminalIdText],
+							separator,
+						);
 						const branchText =
 							isRepo && branch ? `▸ ${ICONS.branch} ${branch}` : "";
 						const diffText = `${theme.fg("toolDiffAdded", `+${gitAdded}`)} ${theme.fg("toolDiffRemoved", `-${gitDeleted}`)}`;
